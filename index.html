@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Text-to-Speech Reader</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .upload-section {
+            margin-bottom: 30px;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            display: none;
+        }
+
+        .file-input-label {
+            display: block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+        }
+
+        .file-input-label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .file-input-label:active {
+            transform: translateY(0);
+        }
+
+        .file-name {
+            margin-top: 10px;
+            color: #667eea;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .controls-section {
+            margin-bottom: 30px;
+            display: none;
+        }
+
+        .controls-section.visible {
+            display: block;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        select, input[type="range"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        select:focus, input[type="range"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .range-value {
+            color: #667eea;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-play {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-play:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-play:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-pause {
+            background: #ff9800;
+            color: white;
+        }
+
+        .btn-pause:hover:not(:disabled) {
+            background: #f57c00;
+        }
+
+        .btn-pause:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-stop {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            background: #d32f2f;
+        }
+
+        .btn-stop:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .text-display {
+            background: #f5f5f5;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+            color: #333;
+            line-height: 1.6;
+            font-size: 14px;
+            display: none;
+        }
+
+        .text-display.visible {
+            display: block;
+        }
+
+        .status {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 14px;
+            color: #666;
+            min-height: 20px;
+        }
+
+        .status.playing {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .status.paused {
+            color: #ff9800;
+            font-weight: 600;
+        }
+
+        .status.error {
+            color: #f44336;
+            font-weight: 600;
+        }
+
+        .loading {
+            text-align: center;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+
+            .buttons {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📄 PDF Reader</h1>
+        <p class="subtitle">Upload a PDF and listen to its content</p>
+
+        <div class="upload-section">
+            <div class="file-input-wrapper">
+                <input type="file" id="pdfInput" accept=".pdf" />
+                <label for="pdfInput" class="file-input-label">📁 Choose PDF File</label>
+            </div>
+            <div class="file-name" id="fileName"></div>
+        </div>
+
+        <div class="controls-section" id="controlsSection">
+            <div class="control-group">
+                <label for="language">Language:</label>
+                <select id="language">
+                    <option value="en-US">English (US)</option>
+                    <option value="en-GB">English (UK)</option>
+                    <option value="es-ES">Spanish</option>
+                    <option value="fr-FR">French</option>
+                    <option value="de-DE">German</option>
+                    <option value="it-IT">Italian</option>
+                    <option value="pt-BR">Portuguese (Brazil)</option>
+                    <option value="ja-JP">Japanese</option>
+                    <option value="zh-CN">Chinese (Simplified)</option>
+                    <option value="ru-RU">Russian</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="rate">Speed: <span class="range-value" id="rateValue">1.0x</span></label>
+                <input type="range" id="rate" min="0.5" max="2" step="0.1" value="1" />
+            </div>
+
+            <div class="control-group">
+                <label for="pitch">Pitch: <span class="range-value" id="pitchValue">1.0</span></label>
+                <input type="range" id="pitch" min="0.5" max="2" step="0.1" value="1" />
+            </div>
+        </div>
+
+        <div class="buttons">
+            <button class="btn-play" id="playBtn" disabled>▶ Play</button>
+            <button class="btn-pause" id="pauseBtn" disabled>⏸ Pause</button>
+            <button class="btn-stop" id="stopBtn" disabled>⏹ Stop</button>
+        </div>
+
+        <div class="text-display" id="textDisplay"></div>
+        <div class="status" id="status"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        // Set up PDF.js worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        let pdfText = '';
+        let isSpeaking = false;
+        let isPaused = false;
+
+        const pdfInput = document.getElementById('pdfInput');
+        const fileName = document.getElementById('fileName');
+        const controlsSection = document.getElementById('controlsSection');
+        const playBtn = document.getElementById('playBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const textDisplay = document.getElementById('textDisplay');
+        const status = document.getElementById('status');
+        const languageSelect = document.getElementById('language');
+        const rateInput = document.getElementById('rate');
+        const pitchInput = document.getElementById('pitch');
+        const rateValue = document.getElementById('rateValue');
+        const pitchValue = document.getElementById('pitchValue');
+
+        // Check browser support
+        const synth = window.speechSynthesis;
+        const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (!synth) {
+            status.textContent = '❌ Text-to-Speech not supported in your browser';
+            status.classList.add('error');
+        }
+
+        // Update rate and pitch display
+        rateInput.addEventListener('input', () => {
+            rateValue.textContent = rateInput.value + 'x';
+        });
+
+        pitchInput.addEventListener('input', () => {
+            pitchValue.textContent = pitchInput.value;
+        });
+
+        // Handle PDF upload
+        pdfInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            fileName.textContent = `✓ Loaded: ${file.name}`;
+            status.textContent = '';
+
+            try {
+                status.innerHTML = '<div class="loader"></div> Processing PDF...';
+                pdfText = await extractTextFromPDF(file);
+
+                if (pdfText.trim()) {
+                    textDisplay.textContent = pdfText;
+                    textDisplay.classList.add('visible');
+                    controlsSection.classList.add('visible');
+                    playBtn.disabled = false;
+                    status.textContent = '✓ PDF loaded successfully';
+                    status.classList.remove('error', 'playing', 'paused');
+                } else {
+                    status.textContent = '❌ No text found in PDF';
+                    status.classList.add('error');
+                }
+            } catch (error) {
+                status.textContent = `❌ Error: ${error.message}`;
+                status.classList.add('error');
+                console.error('PDF Processing Error:', error);
+            }
+        });
+
+        // Extract text from PDF
+        async function extractTextFromPDF(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+            let text = '';
+
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ');
+                text += pageText + '\n';
+            }
+
+            return text;
+        }
+
+        // Play function
+        playBtn.addEventListener('click', () => {
+            if (!pdfText) return;
+
+            synth.cancel();
+            const utterance = new SpeechSynthesisUtterance(pdfText);
+
+            utterance.lang = languageSelect.value;
+            utterance.rate = parseFloat(rateInput.value);
+            utterance.pitch = parseFloat(pitchInput.value);
+
+            utterance.onstart = () => {
+                isSpeaking = true;
+                isPaused = false;
+                playBtn.disabled = true;
+                pauseBtn.disabled = false;
+                stopBtn.disabled = false;
+                status.textContent = '▶ Playing...';
+                status.classList.add('playing');
+                status.classList.remove('paused', 'error');
+            };
+
+            utterance.onend = () => {
+                isSpeaking = false;
+                playBtn.disabled = false;
+                pauseBtn.disabled = true;
+                stopBtn.disabled = true;
+                status.textContent = '✓ Finished';
+                status.classList.remove('playing', 'paused');
+            };
+
+            utterance.onerror = (event) => {
+                status.textContent = `❌ Error: ${event.error}`;
+                status.classList.add('error');
+                playBtn.disabled = false;
+                pauseBtn.disabled = true;
+                stopBtn.disabled = true;
+            };
+
+            synth.speak(utterance);
+        });
+
+        // Pause function
+        pauseBtn.addEventListener('click', () => {
+            if (isSpeaking && !isPaused) {
+                synth.pause();
+                isPaused = true;
+                status.textContent = '⏸ Paused';
+                status.classList.add('paused');
+                status.classList.remove('playing');
+                playBtn.textContent = '▶ Resume';
+                playBtn.disabled = false;
+            } else if (isPaused) {
+                synth.resume();
+                isPaused = false;
+                status.textContent = '▶ Playing...';
+                status.classList.add('playing');
+                status.classList.remove('paused');
+                playBtn.textContent = '▶ Play';
+                playBtn.disabled = true;
+            }
+        });
+
+        // Stop function
+        stopBtn.addEventListener('click', () => {
+            synth.cancel();
+            isSpeaking = false;
+            isPaused = false;
+            playBtn.disabled = false;
+            pauseBtn.disabled = true;
+            stopBtn.disabled = true;
+            playBtn.textContent = '▶ Play';
+            status.textContent = '';
+            status.classList.remove('playing', 'paused');
+        });
+    </script>
+</body>
+</html>
